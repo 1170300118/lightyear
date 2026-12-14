@@ -19,13 +19,65 @@ main{width:min(1120px,92%);margin:38px auto 60px}h1{font-size:clamp(34px,6vw,52p
 .stat.paused,.panel.paused{border-color:#8754bd}
 .stat.follow,.panel.follow{border-color:#3275c5}
 .stat.closed,.panel.closed{border-color:#288456}
+/* --- issue editing + kanban view --- */
+body.modal-open{overflow:hidden}
+.modal[hidden]{display:none}
+.modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px;background:rgba(8,24,30,.55)}
+.modal-card{width:min(760px,100%);max-height:90vh;overflow:auto;background:white;border-radius:16px;padding:20px;box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.modal-head h2{margin:0;font-size:20px}
+.icon-btn{border:0;background:transparent;padding:2px 8px;font-size:24px;line-height:1}
+.modal form{display:grid;gap:13px;margin-top:12px}
+.modal label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.modal textarea{width:100%;min-height:92px;resize:vertical}
+.modal .field-grid{margin:0}
+.form-actions{display:flex;justify-content:flex-end;gap:8px}
+.view-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.view-toolbar>span{font-size:13px;font-weight:700;color:#536b72}
+.view-switch{display:flex;gap:6px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(185px,1fr));gap:12px;overflow-x:auto;padding:2px 2px 10px}
+.board-column{min-height:240px;padding:11px;background:#f7fafb;border:1px solid var(--line);border-radius:14px}
+.board-column h3{margin:0 0 10px;font-size:15px}
+.board-card{background:white;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:11px;padding:11px;margin-bottom:9px}
+.board-card.open{border-left-color:#c83d42}
+.board-card.working{border-left-color:#d6a313}
+.board-card.follow{border-left-color:#3275c5}
+.board-card.paused{border-left-color:#8754bd}
+.board-card.closed{border-left-color:#288456}
+.board-title{font-weight:700;overflow-wrap:anywhere}
+.board-meta{display:block;margin-top:5px;font-size:12px;color:#536b72;overflow-wrap:anywhere}
+.board-card .badge{margin:7px 0 0}
+.board-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.small-btn{font-size:12px;padding:5px 8px}
+.board-empty{font-size:12px;color:#7b8b90;margin:6px 0}
+.next-action{background:var(--teal);border-color:var(--teal);color:white}
+.next-action:hover{background:#0d5149}
+@media (max-width:640px){
+  .modal{padding:10px}
+  .modal-card{padding:15px}
+  .board{grid-template-columns:repeat(5,minmax(160px,1fr))}
+}
+
+.header-right{display:flex;align-items:center;gap:10px;min-width:0}
+.header-right #userEmail{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.header-right button{background:transparent;color:white;border-color:#4c6d70;padding:4px 9px;font-size:12px}
+.header-right button:hover{background:#1b4a50}
+#app[hidden]{display:none}
+.auth-card{width:min(420px,100%)}
+.auth-card h2{margin:0 0 8px;font-size:22px}
+.auth-card>p{margin:0 0 14px;color:#536b72;font-size:13px}
+.auth-card form{display:grid;gap:12px}
+.auth-card .form-actions{justify-content:flex-start}
+#authMessage{min-height:1.4em;margin:10px 0 0}
 </style>
 </head>
 <body>
-<header><strong>机器狗 · Bug 管理</strong><span>本地问题台账</span></header>
-<main>
+<!-- 页面主体：问题汇总、筛选、统计、新增和删除操作均在这里展示。 -->
+<header><strong>机器狗 · Bug 管理</strong><div class="header-right"><span id="userEmail"></span><button id="changePasswordBtn" type="button" hidden>修改密码</button><button id="logoutBtn" type="button" hidden>退出</button><span>云端问题台账</span></div></header>
+<main id="app" hidden>
 <h1>问题汇总</h1>
-<p class="intro">按创建日期查看记录。展开问题可查看详情、添加截图或视频。</p>
+<p class="intro">按创建日期查看记录；支持编辑问题、看板流转、展开查看详情和添加截图或视频。</p>
+<!-- 状态统计：显示各问题状态的数量。 -->
 <section class="stats" aria-label="当前结果统计">
 <div class="stat open"><span>新增问题</span><b id="openCount">0</b></div>
 <div class="stat working"><span>解决中</span><b id="workingCount">0</b></div>
@@ -33,6 +85,7 @@ main{width:min(1120px,92%);margin:38px auto 60px}h1{font-size:clamp(34px,6vw,52p
 <div class="stat paused"><span>暂停</span><b id="pausedCount">0</b></div>
 <div class="stat closed"><span>已解决 / 已关闭</span><b id="closedCount">0</b></div>
 </section>
+<!-- 快速筛选：按日期切换问题列表。 -->
 <section class="filters" aria-label="问题筛选">
 <label>创建日期<input id="date" type="date"></label>
 <button id="today" type="button">今天</button>
@@ -44,61 +97,165 @@ main{width:min(1120px,92%);margin:38px auto 60px}h1{font-size:clamp(34px,6vw,52p
 <button id="resetFilters" type="button">清除全部筛选</button>
 </section>
 <div id="notice" class="notice" role="status"></div>
-<section class="issue-board" aria-label="问题操作"><section class="panel"><h2>新增问题</h2><form id="newIssueForm"><label>问题描述<textarea name="title" required maxlength="500" placeholder="输入问题描述"></textarea></label><div class="field-grid"><label>机器狗编号<input name="device" maxlength="80"></label><label>优先级<select name="priority"><option>紧急</option><option>重要</option><option selected>一般</option><option>低</option></select></div><label>截止日期<input name="dueDate" type="date"></label></div><button type="submit">新增问题</button></form></section><section class="panel"><h2>删除问题</h2><p class="empty">展开问题后，点击“删除问题”。删除前会要求确认。</p></section></section>
+<section class="issue-board" aria-label="问题操作"><section class="panel"><h2>新增问题</h2><form id="newIssueForm"><label>问题描述<textarea name="title" required maxlength="500" placeholder="输入问题描述"></textarea></label><div class="field-grid"><label>机器狗编号<input name="device" maxlength="80"></label><label>优先级<select name="priority"><option>紧急</option><option>重要</option><option selected>一般</option><option>低</option></select></div><label>截止日期<input name="dueDate" type="date"></label></div><button type="submit">新增问题</button></form></section></section>
+<div class="view-toolbar">
+  <span>视图</span>
+  <div class="view-switch" role="group" aria-label="视图切换">
+    <button id="listView" type="button" aria-pressed="true">列表视图</button>
+    <button id="boardView" type="button" aria-pressed="false">看板视图</button>
+  </div>
+</div>
+
+
 <h2 class="view" id="view"></h2>
 <div id="issues"></div>
 </main>
-<script id="source" type="application/json">[{"title": null, "priority": "P1", "device": null, "status": null, "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 60, "date": "2026-12-02", "time": "19:14:21"}, {"title": null, "priority": "P1", "device": null, "status": null, "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 59, "date": "2026-12-02", "time": "19:08:04"}, {"title": null, "priority": "P0", "device": null, "status": null, "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 58, "date": "2026-12-02", "time": "19:02:21"}, {"title": null, "priority": "P0", "device": null, "status": null, "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 57, "date": "2026-12-02", "time": "18:55:28"}, {"title": null, "priority": "结束", "device": null, "status": null, "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 56, "date": "2026-12-02", "time": "18:37:14"}, {"title": "\n9号狗下楼梯过程中drv报错", "priority": "结束", "device": "9号狗", "status": "已解决", "owner": null, "version": null, "sourceFiles": "img_v3_0217v_aeb3cd8d-7d38-4e98-90ac-06c32ae95e2g.png", "notes": "改代码同1号狗和6号狗", "parent": null, "id": 55, "date": "2026-12-02", "time": "18:32:29"}, {"title": "\n3号狗摔倒后，整条腿卡死", "priority": "结束", "device": "3号狗", "status": "已解决", "owner": "林浩鑫", "version": null, "sourceFiles": "IMG_20261202_095737.jpg,IMG_20261202_095910.jpg,e0b2bccf4a988ff94ca244a44101f46d.jpg", "notes": "减速箱螺丝松开，导致腿部卡住", "parent": null, "id": 54, "date": "2026-12-01", "time": "19:27:02"}, {"title": "6号狗找轮辐摆动的问题", "priority": "P1", "device": "6号狗", "status": "待解决", "owner": null, "version": null, "sourceFiles": null, "notes": "周五12.04六号狗的轮子电机需要拆一个回福田，带两块电池去香港", "parent": null, "id": 53, "date": "2026-12-01", "time": "18:54:33"}, {"title": "世豹电芯更新再次点击升级的话上位机显示失败", "priority": "P1", "device": null, "status": "修复中", "owner": null, "version": null, "sourceFiles": "0af7528482bafacd719c0692f2907af6.mp4,d81ab15faaad38f5a228dbccfb46e47b.mp4", "notes": "已寄回", "parent": null, "id": 52, "date": "2026-12-01", "time": "10:03:07"}, {"title": null, "priority": "P0", "device": null, "status": null, "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 51, "date": "2026-11-30", "time": "19:04:24"}, {"title": null, "priority": "P2", "device": null, "status": null, "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 50, "date": "2026-11-30", "time": "16:04:21"}, {"title": "二号狗右前小腿扭转刚度不够", "priority": "P1", "device": "2号狗（港中文106）", "status": "待解决", "owner": null, "version": null, "sourceFiles": "20261202-190541.mp4", "notes": null, "parent": null, "id": 49, "date": "2026-11-30", "time": "15:52:25"}, {"title": "九号狗喇叭有启动时序问题", "priority": "P0", "device": "9号狗", "status": "待解决", "owner": "成涛宇", "version": null, "sourceFiles": null, "notes": "在 feature/eth_mdc_dev 分支的 5383d0b 上有做修复，后续合入即可", "parent": null, "id": 48, "date": "2026-11-30", "time": "15:52:24"}, {"title": "高尔夫狗，下蹲dumping导致狗身子歪的问题", "priority": "P2", "device": "5号狗（高尔夫狗）", "status": "暂停", "owner": null, "version": null, "sourceFiles": "3b022236fc9f2c23154129777cdc5b9a.jpg", "notes": null, "parent": null, "id": 47, "date": "2026-11-30", "time": "14:12:38"}, {"title": "东信灌胶定子，有一个线的胶皮被划开，露出铜线了，现用热缩管修复了，已做标记", "priority": "结束", "device": "9号狗", "status": "已关闭", "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 46, "date": "2026-11-26", "time": "14:54:09"}, {"title": "6号狗3d打印件会碎掉", "priority": "P2", "device": "6号狗", "status": "暂停", "owner": null, "version": null, "sourceFiles": "img_v3_0217t_1a8a4621-dc2b-41e9-b122-544338e4768g.jpg,img_v3_0217t_daaa3c83-0ea0-42bd-9cc0-07f538e3453g.jpg", "notes": null, "parent": null, "id": 45, "date": "2026-11-26", "time": "10:00:57"}, {"title": "防水狗，电池仓进水", "priority": "P2", "device": "防水狗", "status": "暂停", "owner": null, "version": null, "sourceFiles": null, "notes": "瑞辰狗解决，这条狗不能蹲下", "parent": null, "id": 44, "date": "2026-11-25", "time": "20:05:41"}, {"title": "一号狗，会莫名的倒下供电不会掉", "priority": "P0", "device": "1号狗", "status": "跟进中", "owner": null, "version": null, "sourceFiles": null, "notes": "右后腿defout-ntc压断了；1号狗现在是给电机加了busoff后清寄存器让fdcan重启，同时给rk增加几百毫秒的让电机恢复的时间（还是没解决问题，这是临时的办法）；抓波形和其他腿对比发现差别很小", "parent": null, "id": 43, "date": "2026-11-24", "time": "19:35:49"}, {"title": "6号狗，新的一体式轮子非常打滑，且塘朗山野路，树根较多，会将电机卡住（一体式轮子版本会将电机暴露）", "priority": "结束", "device": "6号狗", "status": "暂停", "owner": null, "version": null, "sourceFiles": null, "notes": "已经更换回原有版本", "parent": null, "id": 42, "date": "2026-11-23", "time": "10:01:19"}, {"title": "高尔夫狗，行驶1.5公里左右后，四个轮子电机会有异响。", "priority": "结束", "device": "5号狗（高尔夫狗）", "status": "已解决", "owner": null, "version": null, "sourceFiles": "VID_20261118_185704.mp4", "notes": "更换了四个轮毂电机，但仍会在行走15分钟后触发异响", "parent": null, "id": 41, "date": "2026-11-21", "time": "22:10:25"}, {"title": "1号狗和6号狗没有电池低电压报警 （可能香港2号狗也有这个问题）", "priority": "结束", "device": "1号狗, 6号狗, 2号狗（港中文106）", "status": "已解决", "owner": "成涛宇,谭俊豪", "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 40, "date": "2026-11-21", "time": "16:21:16"}, {"title": "防水狗，不明原因掉电机", "priority": "结束", "device": "防水狗", "status": "已解决", "owner": "罗昊", "version": null, "sourceFiles": null, "notes": "采样点问题，已修复统一：电机和rk都是87.5%（其他狗记得更新代码）", "parent": null, "id": 39, "date": "2026-11-20", "time": "15:00:59"}, {"title": "3号狗整条腿进保护", "priority": "P1", "device": "3号狗", "status": "修复中", "owner": "罗昊", "version": null, "sourceFiles": "20261123-100203.jpg,ee7f1d1a2bdb80118b72fdf4474d1f14.mp4,79330f37b0e94e046f2f4f759b8d406c.mp4", "notes": "12/13/14号电机：ERROR CODE bit6    15号电机：ERROR CODE BIT 2/5/6/7", "parent": null, "id": 38, "date": "2026-11-19", "time": "17:52:25"}, {"title": "3号狗，行走过程中，会出现膝关节内收，导致侧倒", "priority": "P1", "device": "3号狗", "status": "修复中", "owner": "罗昊", "version": null, "sourceFiles": "img_v3_0217v_25e1dc5d-73bb-47ec-924c-377ee920ce1g.png,img_v3_0217v_aeb3cd8d-7d38-4e98-90ac-06c32ae95e2g.png,img_v3_0217v_ac94a8d5-f5dc-47cc-b1ec-f3921239076g.png,img_v3_0217v_25e1dc5d-73bb-47ec-924c-377ee920ce1g.png,84b9864da5d7aef61dfe8cc7f72410a2.mp4,957c42115dd1b4b50d628137582a3244.mp4,e838b6e687bf7824a3d8afb4155fc30b.mp4", "notes": "1.这个现象有时候能自愈，\n等3号狗重装完看看能不能复现；12号电机过温，不能自愈", "parent": null, "id": 37, "date": "2026-11-19", "time": "17:34:02"}, {"title": "3号狗，膝关节突然没力。", "priority": "P1", "device": "3号狗", "status": "修复中", "owner": "罗昊", "version": null, "sourceFiles": "20261123-100318.jpg,1200614eb85fe93b206d707c7148b77b.mp4,be481a2e7e8db77377f464eb6ef25a8d.mp4,724ebf813aac55c853c3b8ca503674cc.mp4,c9863e2610e32aa69d3b7e84930ac560.mp4", "notes": "在公司里在stand 模式站久了动一下，也会复现，ERROR CODE BIT 2。\n等3号狗重装完看看能不能复现三号狗CAN2，CAN4，左后腿和左前腿在测试的时候stand up下差分会（ID1，ID2）向上打到限位后堵转，重新上电后能复现，下电再上电也复现，给两个电机都做C后能好，但是好不了多久又会复现。换电机后等待外测看看能不能复现", "parent": null, "id": 36, "date": "2026-11-19", "time": "17:32:39"}, {"title": "1号狗下楼梯过程中drv报错", "priority": "结束", "device": "1号狗", "status": "已解决", "owner": "罗伟钧", "version": null, "sourceFiles": "f404969f88152afd7589cf99eea25d89.mp4", "notes": "改代码同6号狗", "parent": null, "id": 35, "date": "2026-11-19", "time": "17:25:29"}, {"title": "6号狗直线行走，右边腿（没有力气）狗往右侧倒，疑似右前腿电机问题", "priority": "P2", "device": "6号狗", "status": "暂停", "owner": "罗伟钧", "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 34, "date": "2026-11-13", "time": "20:06:05"}, {"title": "防水狗释放按键有问题", "priority": "P2", "device": "防水狗", "status": "暂停", "owner": "成涛宇,谭俊豪", "version": null, "sourceFiles": null, "notes": "暂未复现", "parent": null, "id": 33, "date": "2026-11-06", "time": "10:49:23"}, {"title": "防水狗左后腿轴承生锈", "priority": "P2", "device": "防水狗", "status": "暂停", "owner": null, "version": null, "sourceFiles": "img_v3_0217d_8ea2e207-cef0-419c-8811-6aef59b418cg.jpg,img_v3_0217d_b7ab0496-c4de-40d6-8fca-07cbc8a2031g.jpg", "notes": "采购前问商家是否防锈", "parent": null, "id": 32, "date": "2026-11-06", "time": "10:49:22"}, {"title": "防水狗只连3，4电机，会报错，1，2，3，4全连和分别单独连接都正常运行", "priority": "结束", "device": "防水狗", "status": "已关闭", "owner": "罗伟钧,罗昊", "version": null, "sourceFiles": null, "notes": "小工具FDCAN的外设采样点配置问题导致通信失败", "parent": null, "id": 31, "date": "2026-11-06", "time": "10:09:33"}, {"title": "防水狗轮毂电机kd=5 v=2下旋转会波动(有概率停转)\n\n\n\n\n\n\n\n", "priority": "结束", "device": "防水狗", "status": "已关闭", "owner": "罗伟钧", "version": null, "sourceFiles": null, "notes": "轮毂电机更换为单编", "parent": null, "id": 30, "date": "2026-11-06", "time": "10:07:57"}, {"title": "三号狗测试行走4公里后，右前腿9426电机掉代码", "priority": "结束", "device": "3号狗", "status": "已解决", "owner": "罗昊,罗伟钧", "version": null, "sourceFiles": "微信图片_20261104190633_188_7.jpg", "notes": null, "parent": null, "id": 29, "date": "2026-11-04", "time": "16:45:06"}, {"title": "3号狗和防水狗都存在在stand模式下，直接释放，可以正常重新站起来，stand模式转crouch后，再回stand，会有概率左前腿翻过来，stand模式转crouch后释放，再回stand，百分百左前腿会翻过来。", "priority": "结束", "device": "3号狗, 6号狗", "status": "已关闭", "owner": null, "version": null, "sourceFiles": "20261104-163813.mp4,20261104-163747.mp4", "notes": "重新做c做z后问题解决", "parent": null, "id": 28, "date": "2026-11-04", "time": "16:31:51"}, {"title": "6号狗，左前腿电机螺丝脱出。", "priority": "结束", "device": "6号狗", "status": "已解决", "owner": null, "version": null, "sourceFiles": "微信图片_20261109185108_199_7.jpg,eba74a20640239d88f690590991fc9cc.jpg,ad5807fe2d997d1cbe51858f429331b0.jpg", "notes": "使用3D打印件紧固。", "parent": null, "id": 27, "date": "2026-11-03", "time": "11:58:29"}, {"title": "三号狗，线材有问题，需要重新焊线换线", "priority": "结束", "device": "3号狗", "status": "已关闭", "owner": "余智", "version": null, "sourceFiles": "20261103-115741.jpg", "notes": "重新做c做z后问题解决", "parent": null, "id": 26, "date": "2026-11-03", "time": "11:56:40"}, {"title": "3号狗更换9426电机后，正常起身，行走姿态有问题，需要调一下运控。", "priority": "结束", "device": "3号狗", "status": "已关闭", "owner": null, "version": null, "sourceFiles": "b8d433dca1cf7c1dd9bbe938eeeaec5e.mp4", "notes": "不需要更改", "parent": null, "id": 25, "date": "2026-10-30", "time": "21:33:17"}, {"title": "3号狗，掉代码，疑似代码bug。", "priority": "结束", "device": "3号狗", "status": "已解决", "owner": "罗伟钧,罗昊", "version": null, "sourceFiles": "d63f71f8afb241c9661c5780d65b27cf.jpg,7e44f12044da3c63ab5972cb4b5a4838.jpg", "notes": "下周一修复，周末测试使用没有ota版本。", "parent": null, "id": 24, "date": "2026-10-30", "time": "20:29:19"}, {"title": "3号狗9426电机ota疑似有问题。现在烧进9426电机的固件版本是不支持ota的，需要下周才能修改成ota版本。", "priority": "结束", "device": "3号狗", "status": "已解决", "owner": "罗昊,罗伟钧", "version": null, "sourceFiles": null, "notes": "二合一问题，当前Release未复现，可直接烧录二合一版本", "parent": null, "id": 23, "date": "2026-10-22", "time": "14:14:30"}, {"title": "8115电机双编抖动问题", "priority": "结束", "device": "6号狗", "status": "已解决", "owner": "罗伟钧", "version": null, "sourceFiles": "f5dd32f7bd7bf0ea725243b016a9e66b.mp4,452f374bdc0cb4035fa5772af3e8b6af.mp4,eca38703980a8be8b696f1bbe33d07d1.mp4,783940586d23394de0aef3add75acfd3.mp4,4eeef6282266f7783c3c86911878faea.mp4,286eb4eb581b29794a3e2e695b064a16.mp4,0d7ea7d2510fcb9dadeb61c9ad73afb3.jpg,63efe7290341a7d918cda2574b513bde.jpg,63efe7290341a7d918cda2574b513bde.jpg,b9d8745cf6231d341b7c7a1ccbeb6578.jpg,07b64b7990b54afa3e18396fde06dab8.jpg,d33c542717ae34a7aa85ea023be3952d.jpg,4cd0ac4d703db6b1ba06a05faaf1a906.jpg,781aa0c7eabc851eafef1648981b8550.jpg,dfc97f5575c646e253ee70e01a80744b.jpg,img_v3_0216u_53a18d9a-3b10-432e-a4d4-21312bda1c0g.jpg", "notes": "双编码抖动的问题确认是磁铁的问题，用锡填充后，测试未发生抖动。垫高主编磁铁高度后，震动明显减弱，但存在做完CZ后能平稳，转一会儿后，越来越抖。猜测转一会儿之后会越来越抖的现象是磁铁垫高之后偏心，下周3d打印垫高磁铁支架后再验证猜想。", "parent": null, "id": 22, "date": "2026-10-20", "time": "18:12:49"}, {"title": "6号狗爬山测试，下楼梯的过程中，当台阶落差过大，使机械狗前后腿距离过远，触发电机保护，导致机械狗前腿变软，不能维持稳定姿态，摔下楼梯。", "priority": "结束", "device": "6号狗", "status": "已解决", "owner": "罗伟钧", "version": null, "sourceFiles": "20261022-122339.mp4,20261022-122319.mp4,20261022-122331.mp4", "notes": "修改代码", "parent": null, "id": 21, "date": "2026-10-20", "time": "17:33:59"}, {"title": "在行走的过程中突然的趴下，又复位", "priority": "P2", "device": "6号狗", "status": "暂停", "owner": null, "version": null, "sourceFiles": "eba74a20640239d88f690590991fc9cc.jpg,ad5807fe2d997d1cbe51858f429331b0.jpg", "notes": "暂未排查出原因", "parent": null, "id": 20, "date": "2026-10-19", "time": "17:29:05"}, {"title": "三号狗膝关节差分生锈", "priority": "结束", "device": "3号狗", "status": "已关闭", "owner": null, "version": null, "sourceFiles": "4090f0ef8114a3bb299b40ab2a844c4c.jpg", "notes": "已跟kw确认除三号狗外，其余狗的差分膝关节，都做了防锈处理。且三号狗已更换9426大电机，无影响。", "parent": null, "id": 19, "date": "2026-10-19", "time": "17:22:11"}, {"title": "2号狗腿连杆卡住了，销钉脱落➕小腿连杆销钉卡死，差分电机连接处螺丝大部分脱落", "priority": "结束", "device": "2号狗（港中文106）", "status": "已解决", "owner": "张李平", "version": null, "sourceFiles": "Luban_1792474083407286ce280-047c-4e99-921d-de305d313d79.jpeg,Luban_179247407123351718d8c-01fe-478f-b502-849f256745a5.jpeg,Luban_17924740596209f6588f8-67e4-4b12-bebe-3bd0a9fd847d.jpeg,1792473676838.mp4,Luban_1792473665609788f30bc-ffa1-4bb9-b790-39c0295c77f2.jpeg,飞书20261019-184734.mp4", "notes": null, "parent": null, "id": 18, "date": "2026-10-19", "time": "11:02:12"}, {"title": "4号狗，长时间跑动后，轮子有异响，重启后恢复正常。", "priority": "P2", "device": "4号狗（华商）", "status": "暂停", "owner": null, "version": null, "sourceFiles": null, "notes": "重启后恢复正常，暂未排查出问题。", "parent": null, "id": 17, "date": "2026-10-19", "time": "10:36:24"}, {"title": "6号狗电机，设计测试问题，使用测功机测试时，减速箱螺丝过长，顶到转子，将减速箱上挡圈顶坏了，需注意严格控制螺丝长度，所有狗均有此风险", "priority": "结束", "device": "6号狗", "status": "已解决", "owner": null, "version": null, "sourceFiles": "bc4f310d618909cc0e37a4ab6a7df715.jpg,9b248de201c5fd439c56540bc0e5d742.jpg", "notes": "所有狗均有此风险，注意此款电机上测功机的挡圈固定只能使用M4×14及以下的螺丝", "parent": null, "id": 11, "date": "2026-10-15", "time": "10:06:25"}, {"title": "网口接触不良会导致程序崩掉", "priority": "结束", "device": "2号狗（港中文106）", "status": "已关闭", "owner": null, "version": null, "sourceFiles": null, "notes": "加个罩子？", "parent": null, "id": 6, "date": "2026-10-13", "time": "16:22:11"}, {"title": "106二号狗有一个电机没有数据。", "priority": "结束", "device": "2号狗（港中文106）", "status": "已关闭", "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 5, "date": "2026-10-13", "time": "16:19:44"}, {"title": "6号狗跑久了左后轮子驱动板15号电机drv报错", "priority": "结束", "device": "6号狗", "status": "已解决", "owner": "罗伟钧", "version": null, "sourceFiles": null, "notes": "6号狗，电机代码不运行第一次仅左后轮，第二次左后+左前。第一次仅左后轮，第二次左后+左前。这两条腿之前都使用过老代码。6号狗加速运动时，右前腿会有拖动。初步排查是双边齿轮抖动导致的drv过流保护（与机械的问题同类），单电机（拆除双编）测试47分钟无问题，正在全轮子拆除单编下一步测试。10月19日19：19，四个轮子拆除双编码，测试1小时未报错", "parent": null, "id": 10, "date": "2026-10-13", "time": "10:00:42"}, {"title": "左后差分电机异常发热，电机没力狗站不起来，更换电机后状态恢复。", "priority": "结束", "device": "5号狗（高尔夫狗）", "status": "已解决", "owner": null, "version": null, "sourceFiles": "img_v3_0216e_d8243ac3-4918-48d8-9014-0d3c4bc6728g.jpg", "notes": "目测是线圈脱胶，且有部分线圈破损。推测在注胶之后即可解决。原电机线圈破损部分已用导热硅胶覆盖，并将线圈恢复原位，用638胶水凝固，测试无问题，但此电机存在隐患，不能上狗使用，仅做测试用。", "parent": null, "id": 9, "date": "2026-10-13", "time": "09:58:36"}, {"title": "pcb板，热插拔烧掉，导致主控芯片烧坏", "priority": "结束", "device": null, "status": "已关闭", "owner": "余智", "version": "V1.1", "sourceFiles": "IMG_20261012_135612.jpg", "notes": "\n2026.10.12报废板", "parent": null, "id": 16, "date": "2026-10-12", "time": "13:57:33"}, {"title": "pcb板上电，操作故障，炸掉", "priority": "结束", "device": null, "status": "已关闭", "owner": "余智", "version": "V2.2", "sourceFiles": "IMG_20261010_161323.jpg", "notes": "2026.10.10报废板", "parent": null, "id": 15, "date": "2026-10-10", "time": "16:13:37"}, {"title": "1号狗电机系统启动后使能乱转，停止系统服务后报错，拆下复测正常，过程中因意外短路，驱动板损坏", "priority": "结束", "device": "1号狗", "status": "已关闭", "owner": null, "version": "V1.1", "sourceFiles": "IMG_20261009_183956.jpg", "notes": "2026.10.09报废板", "parent": null, "id": 14, "date": "2026-10-08", "time": "18:54:42"}, {"title": "3号狗废弃不用", "priority": "结束", "device": "3号狗", "status": "已关闭", "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 7, "date": "2026-10-08", "time": "18:34:07"}, {"title": "1，2号狗xt30老化，接触不良", "priority": "结束", "device": "2号狗（港中文106）", "status": "已解决", "owner": null, "version": "V1.1", "sourceFiles": null, "notes": "换新腿，已更换完成", "parent": null, "id": 2, "date": "2026-10-08", "time": "18:24:47"}, {"title": "1，2号狗结构问题减速箱跳出，连杆变形导致与扇形尺接触面窄", "priority": "结束", "device": "1号狗, 2号狗（港中文106）", "status": "已关闭", "owner": null, "version": "待排期", "sourceFiles": null, "notes": "换新腿", "parent": null, "id": 3, "date": "2026-10-08", "time": "18:24:47"}, {"title": "2号狗MOS电源线会烧", "priority": "结束", "device": "2号狗（港中文106）", "status": "暂停", "owner": null, "version": "待排期", "sourceFiles": null, "notes": "老腿问题，已更换新腿", "parent": null, "id": 4, "date": "2026-10-08", "time": "18:24:47"}, {"title": "4-8号狗电机口小导致弯边热塑管被顶破短路，且线细，多次插拔会断。", "priority": "P2", "device": "4号狗（华商）, 5号狗（高尔夫狗）, 6号狗, 7号狗（港科广）, 8号狗（港科广）", "status": "暂停", "owner": null, "version": "待排期", "sourceFiles": null, "notes": null, "parent": null, "id": 8, "date": "2026-10-08", "time": "18:24:47"}, {"title": "驱动板9462掉程序", "priority": "结束", "device": "3号狗", "status": "已解决", "owner": null, "version": null, "sourceFiles": null, "notes": null, "parent": null, "id": 12, "date": "2026-10-08", "time": "18:24:47"}, {"title": "中山世豹电池 有个电池需要返修【现象：电源输入输出正常，CAN通信升级无法识别，CANH和CANL之间阻抗几十KΩ（正常电池为120Ω）】，已安排厂家下单返修", "priority": "结束", "device": null, "status": "已解决", "owner": null, "version": null, "sourceFiles": null, "notes": "已安排厂家下单返修.厂家反馈，120欧姆电阻烧掉。问题产生原因为带电操作电池热插拔产生浪涌电流，现已将电路板电路优化，未再次出现类似情况。", "parent": null, "id": 13, "date": "2026-10-08", "time": "18:24:47"}]</script>
+<div id="authScreen" class="modal auth-screen">
+  <div class="modal-card auth-card" role="dialog" aria-modal="true" aria-labelledby="authHeading">
+    <h2 id="authHeading">登录问题台账</h2>
+    <p>请使用管理员创建的账号登录后查看和修改问题。</p>
+    <form id="authForm">
+      <label>邮箱<input id="authEmail" type="email" required autocomplete="email"></label>
+      <label>密码<input id="authPassword" type="password" required minlength="6" autocomplete="current-password"></label>
+      <div class="form-actions">
+        <button type="submit">登录</button>
+        <button id="authSignUp" type="button" hidden>注册新账号</button>
+      </div>
+    </form>
+    <p id="authMessage" class="notice" role="status"></p>
+  </div>
+</div>
+
+<div id="editModal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editHeading">
+    <div class="modal-head">
+      <h2 id="editHeading">编辑问题</h2>
+      <button id="closeEdit" class="icon-btn" type="button" aria-label="关闭">×</button>
+    </div>
+    <form id="editForm">
+      <input type="hidden" name="id">
+      <label>问题描述<textarea name="title" required maxlength="500"></textarea></label>
+      <div class="field-grid">
+        <label>机器狗编号<input name="device" maxlength="80"></label>
+        <label>优先级<select name="priority">
+          <option value="">未设置</option>
+          <option>紧急</option><option>重要</option><option>一般</option><option>低</option>
+          <option>P0</option><option>P1</option><option>P2</option><option>结束</option>
+        </select></label>
+        <label>状态<select name="status">
+          <option>待解决</option><option>修复中</option><option>跟踪测试中</option>
+          <option>暂停</option><option>已解决</option><option>已关闭</option>
+        </select></label>
+        <label>负责人<input name="owner" maxlength="80"></label>
+        <label>修复版本<input name="version" maxlength="80"></label>
+        <label>截止日期<input name="dueDate" type="date"></label>
+        <label>关联记录<input name="parent" maxlength="80"></label>
+      </div>
+      <label>备注<textarea name="notes" maxlength="2000"></textarea></label>
+      <div class="form-actions">
+        <button id="cancelEdit" type="button">取消</button>
+        <button type="submit" class="next-action">保存修改</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL = 'https://szsqexlajezblltfcsep.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6c3FleGxhamV6YmxsdGZjc2VwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMzQzODIsImV4cCI6MjExMjgxMDM4Mn0.NY5I05o7MCu2e6VoxHgPOCaOentgcdXDKeP_NFe7Mos';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
 const byId = id => document.getElementById(id);
-let records = JSON.parse(byId('source').textContent);
 const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai'}).format(new Date());
-const latest = records[0]?.date;
 const date = byId('date');
 const notice = byId('notice');
 const expanded = new Set();
 const tracked = new Set();
-const urls = new Set();
+let records = [];
+let latest = '';
+let viewMode = 'list';
+let fieldFilters = [];
 const groups = [['open','新增问题'],['working','解决中'],['follow','跟踪测试中'],['paused','暂停'],['closed','已解决 / 已关闭']];
-const fieldFilters = [
+const statusFlow = {
+  '待解决': ['开始处理','修复中'],
+  '未解决': ['开始处理','修复中'],
+  '修复中': ['提交测试','跟踪测试中'],
+  '解决中': ['提交测试','跟踪测试中'],
+  '跟进中': ['提交测试','跟踪测试中'],
+  '跟踪测试中': ['测试通过','已解决'],
+  '暂停': ['恢复处理','修复中'],
+  '已解决': ['关闭问题','已关闭'],
+  '已关闭': ['重新打开','待解决']
+};
+const fieldFilterDefs = [
   ['priority','优先级','select'],
-  ['device','机器狗编号','device'], ['status','状态','select'],
+  ['device','机器狗编号','device'],
+  ['status','状态','select'],
   ['owner','负责人','select'],
   ['created','创建时间'],
   ['parent','关联记录']
-].map(([key,label,kind]) => {
-  const field = document.createElement('label');
-  field.append(document.createTextNode(label));
-  const input = document.createElement(kind ? 'select' : 'input');
-  const empty = document.createElement('input');
-  empty.type = 'checkbox';
-  const emptyLabel = document.createElement('label');
-  emptyLabel.className = 'empty-filter';
-  emptyLabel.append(empty, '仅查空白');
-  if (kind) {
-    input.add(new Option('全部',''));
-    const values = records.flatMap(issue => {
-      const value = String(issue[key] ?? '').trim();
-      return kind === 'device' ? value.split(/[,，、]/).map(part => part.trim()) : [value];
-    });
-    for (const value of [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh-CN',{numeric:true}))) {
-      input.add(new Option(value,value));
-    }
-  } else {
-    input.type = 'search';
-    input.placeholder = key === 'created' ? '日期、时间或日期加时间' : '输入字段关键词';
+];
+
+function buildFieldFilters(preserve = false) {
+  const previous = new Map();
+  if (preserve) {
+    fieldFilters.forEach(filter => previous.set(filter.key, {
+      value: filter.input.value,
+      empty: filter.empty.checked
+    }));
   }
-  input.addEventListener(kind ? 'change' : 'input', render);
-  empty.addEventListener('change', () => {
-    input.disabled = empty.checked;
-    render();
+  const container = byId('fieldFilters');
+  container.replaceChildren();
+  fieldFilters = fieldFilterDefs.map(([key,label,kind]) => {
+    const field = document.createElement('label');
+    field.append(document.createTextNode(label));
+    const input = document.createElement(kind ? 'select' : 'input');
+    const empty = document.createElement('input');
+    empty.type = 'checkbox';
+    const emptyLabel = document.createElement('label');
+    emptyLabel.className = 'empty-filter';
+    emptyLabel.append(empty, '仅查空白');
+    if (kind) {
+      input.add(new Option('全部',''));
+      const values = records.flatMap(issue => {
+        const value = String(issue[key] ?? '').trim();
+        return kind === 'device' ? value.split(/[,，、]/).map(part => part.trim()) : [value];
+      });
+      for (const value of [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh-CN',{numeric:true}))) {
+        input.add(new Option(value,value));
+      }
+    } else {
+      input.type = 'search';
+      input.placeholder = key === 'created' ? '日期、时间或日期加时间' : '输入字段关键词';
+    }
+    input.addEventListener(kind ? 'change' : 'input', render);
+    empty.addEventListener('change', () => {
+      input.disabled = empty.checked;
+      render();
+    });
+    const cell = document.createElement('div');
+    field.append(input);
+    cell.append(field, emptyLabel);
+    container.append(cell);
+    if (preserve) {
+      const prev = previous.get(key);
+      if (prev) {
+        if (kind) {
+          if (prev.value && ![...input.options].some(option => option.value === prev.value)) {
+            input.add(new Option(prev.value, prev.value));
+          }
+          input.value = prev.value;
+        } else {
+          input.value = prev.value;
+        }
+        empty.checked = prev.empty;
+        input.disabled = prev.empty;
+      }
+    }
+    return {key,kind,input,empty};
   });
-  field.append(input);
-  const cell = document.createElement('div');
-  cell.append(field,emptyLabel);
-  byId('fieldFilters').append(cell);
-  return {key,kind,input,empty};
-});
+}
 
 function matchesField(issue, {key,kind,input,empty}) {
   const raw = key === 'created' ? [issue.date,issue.time].filter(Boolean).join(' ') : issue[key];
@@ -109,28 +266,6 @@ function matchesField(issue, {key,kind,input,empty}) {
   if (kind === 'device') return value.split(/[,，、]/).some(part => part.trim() === query);
   if (kind === 'select') return value === query;
   return value.toLowerCase().includes(query.toLowerCase());
-}
-
-const database = new Promise((resolve, reject) => {
-  const request = indexedDB.open('robot-issue-register-v1', 1);
-  request.onupgradeneeded = () => {
-    request.result.createObjectStore('tracking');
-    request.result.createObjectStore('attachments', {autoIncrement:true}).createIndex('issue','issue');
-    request.result.createObjectStore('issues', {keyPath:'id'});
-  };
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
-});
-
-async function transaction(store, mode, action) {
-  const db = await database;
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, mode);
-    const result = action(tx.objectStore(store));
-    tx.oncomplete = () => resolve(result?.result);
-    tx.onabort = () => reject(tx.error);
-    tx.onerror = () => reject(tx.error);
-  });
 }
 
 function node(tag, value, className) {
@@ -148,33 +283,169 @@ function category(issue) {
   return ['已解决','已关闭'].includes(issue.status) ? 'closed' : 'open';
 }
 
-async function showMedia(issue, media) {
-  for (const element of media.querySelectorAll('img, video')) {
-    URL.revokeObjectURL(element.src);
-    urls.delete(element.src);
+function nextAction(status) {
+  const action = statusFlow[status || '待解决'];
+  return action ? {label: action[0], next: action[1]} : null;
+}
+
+function showAuth(message = '') {
+  byId('app').hidden = true;
+  byId('authScreen').hidden = false;
+  byId('userEmail').textContent = '';
+  byId('logoutBtn').hidden = true;
+  byId('changePasswordBtn').hidden = true;
+  byId('authPassword').value = '';
+  byId('authMessage').textContent = message;
+  byId('editModal').hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+function showApp(session) {
+  byId('authScreen').hidden = true;
+  byId('app').hidden = false;
+  byId('userEmail').textContent = session?.user?.email || '';
+  byId('logoutBtn').hidden = false;
+  byId('changePasswordBtn').hidden = false;
+}
+
+async function loadIssues() {
+  try {
+    const { data, error } = await sb
+      .from('issues')
+      .select('*')
+      .order('created_date', { ascending: false })
+      .order('created_time', { ascending: false });
+    if (error) throw error;
+    records = (data || []).map(row => ({
+      id: row.id,
+      title: row.title,
+      device: row.device,
+      priority: row.priority,
+      status: row.status,
+      owner: row.owner,
+      version: row.version,
+      notes: row.notes,
+      parent: row.parent,
+      dueDate: row.due_date,
+      sourceFiles: row.source_files,
+      date: row.created_date,
+      time: row.created_time || '',
+      tracked: Boolean(row.tracked)
+    }));
+    tracked.clear();
+    records.forEach(issue => { if (issue.tracked) tracked.add(issue.id); });
+    latest = records[0]?.date || '';
+    buildFieldFilters(true);
+    render();
+  } catch (error) {
+    console.error(error);
+    notice.textContent = '云端数据加载失败，请检查登录状态或网络。';
   }
+}
+
+async function showMedia(issue, media) {
   media.replaceChildren();
   try {
-    const files = await transaction('attachments','readonly',store => store.index('issue').getAll(issue.id));
+    const { data: files, error } = await sb
+      .from('issue_attachments')
+      .select('*')
+      .eq('issue_id', String(issue.id))
+      .order('created_at', { ascending: true });
+    if (error) throw error;
     if (!media.isConnected || !media.closest('details').open) return;
-    for (const {file} of files) {
+    for (const row of files) {
+      const { data: signed, error: signError } = await sb.storage
+        .from('issue-media')
+        .createSignedUrl(row.storage_path, 3600);
+      if (signError) throw signError;
       const figure = node('figure');
-      const preview = node(file.type.startsWith('image/') ? 'img' : 'video');
-      preview.src = URL.createObjectURL(file);
-      urls.add(preview.src);
+      const preview = node(String(row.mime_type || '').startsWith('image/') ? 'img' : 'video');
+      preview.src = signed.signedUrl;
       if (preview.tagName === 'VIDEO') {
         preview.controls = true;
         preview.preload = 'metadata';
-      } else preview.alt = file.name;
-      const download = node('a',file.name);
-      download.href = preview.src;
-      download.download = file.name;
-      figure.append(preview,download);
+      } else {
+        preview.alt = row.file_name;
+      }
+      const download = node('a', row.file_name);
+      download.href = signed.signedUrl;
+      download.download = row.file_name;
+      figure.append(preview, download);
       media.append(figure);
     }
-  } catch {
-    media.textContent = '无法读取本地附件。';
+  } catch (error) {
+    console.error(error);
+    media.textContent = '无法读取云端附件。';
   }
+}
+
+async function saveIssue(issue) {
+  try {
+    const { error } = await sb.from('issues').upsert({
+      id: String(issue.id),
+      title: issue.title || null,
+      device: issue.device || null,
+      priority: issue.priority || null,
+      status: issue.status || '待解决',
+      owner: issue.owner || null,
+      version: issue.version || null,
+      notes: issue.notes || null,
+      parent: issue.parent || null,
+      due_date: issue.dueDate || null,
+      source_files: issue.sourceFiles || null,
+      tracked: Boolean(issue.tracked)
+    });
+    if (error) throw error;
+    await loadIssues();
+    return true;
+  } catch (error) {
+    console.error(error);
+    notice.textContent = '保存失败，请检查登录状态或网络。';
+    return false;
+  }
+}
+
+async function changeStatus(issue, status) {
+  if (!status || issue.status === status) return;
+  const previous = issue.status || '待解决';
+  const ok = await saveIssue({...issue, status});
+  if (ok) notice.textContent = '状态已更新：' + previous + ' → ' + status;
+}
+
+function openEdit(issue) {
+  const form = byId('editForm');
+  const values = {
+    id: issue.id,
+    title: issue.title || '',
+    device: issue.device || '',
+    priority: issue.priority || '',
+    status: issue.status || '待解决',
+    owner: issue.owner || '',
+    version: issue.version || '',
+    dueDate: issue.dueDate || '',
+    notes: issue.notes || '',
+    parent: issue.parent || ''
+  };
+  for (const [name,value] of Object.entries(values)) {
+    const element = form.elements[name];
+    if (!element) continue;
+    if (element.tagName === 'SELECT') {
+      if (value && ![...element.options].some(option => option.value === value)) {
+        element.add(new Option(value, value));
+      }
+      element.value = value;
+    } else {
+      element.value = value;
+    }
+  }
+  byId('editModal').hidden = false;
+  document.body.classList.add('modal-open');
+  form.elements.title.focus();
+}
+
+function closeEdit() {
+  byId('editModal').hidden = true;
+  document.body.classList.remove('modal-open');
 }
 
 function issueRow(issue) {
@@ -185,11 +456,20 @@ function issueRow(issue) {
     node('span',issue.status || '未填写状态','badge'));
   summary.append(node('small',[issue.device,issue.priority,issue.owner,issue.time].filter(Boolean).join(' · '),'meta'));
   const detail = node('div',null,'details');
-  for (const [label,value] of [['修复版本',issue.version],['备注',issue.notes],['关联记录',issue.parent]]) {
+  for (const [label,value] of [['修复版本',issue.version],['截止日期',issue.dueDate],['备注',issue.notes],['关联记录',issue.parent]]) {
     if (value) detail.append(node('p',label + '　' + value));
   }
   const actions = node('div',null,'actions');
   const media = node('div',null,'media');
+  const next = nextAction(issue.status);
+  if (next) {
+    const nextButton = node('button',next.label,'next-action');
+    nextButton.onclick = () => changeStatus(issue,next.next);
+    actions.append(nextButton);
+  }
+  const editButton = node('button','编辑问题');
+  editButton.onclick = () => openEdit(issue);
+  actions.append(editButton);
   const upload = node('label','＋ 添加截图或视频','upload');
   const input = node('input');
   input.type = 'file';
@@ -205,13 +485,29 @@ function issueRow(issue) {
         notice.textContent = '请选择浏览器可识别的图片或视频文件。';
         return;
       }
-      await transaction('attachments','readwrite',store => {
-        for (const file of files) store.add({issue:issue.id,file});
-      });
-      notice.textContent = '已保存 ' + files.length + ' 个附件到此浏览器。';
+      for (const file of files) {
+        const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+        const safeId = String(issue.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const path = safeId + '/' + crypto.randomUUID() + ext;
+        const { error: uploadError } = await sb.storage.from('issue-media').upload(path, file);
+        if (uploadError) throw uploadError;
+        const { error: dbError } = await sb.from('issue_attachments').insert({
+          issue_id: String(issue.id),
+          storage_path: path,
+          file_name: file.name,
+          mime_type: file.type,
+          size: file.size
+        });
+        if (dbError) {
+          await sb.storage.from('issue-media').remove([path]);
+          throw dbError;
+        }
+      }
+      notice.textContent = '已上传 ' + files.length + ' 个附件到云端。';
       await showMedia(issue,media);
-    } catch {
-      notice.textContent = '附件保存失败，请检查浏览器存储权限或可用空间。';
+    } catch (error) {
+      console.error(error);
+      notice.textContent = '附件上传失败，请检查登录状态、网络或文件大小。';
     } finally {
       input.value = '';
       input.disabled = false;
@@ -220,7 +516,23 @@ function issueRow(issue) {
   upload.append(input);
   actions.append(upload);
   const remove = node('button','删除问题','danger');
-  remove.onclick = async () => { if (!confirm('确定删除这条问题记录吗？')) return; await transaction('issues','readwrite',store => store.delete(issue.id)); records = records.filter(item => item.id !== issue.id); notice.textContent = '问题已删除。'; render(); };
+  remove.onclick = async () => {
+    if (!confirm('确定删除这条问题记录吗？')) return;
+    remove.disabled = true;
+    try {
+      const { data: files, error: listError } = await sb.from('issue_attachments').select('storage_path').eq('issue_id', String(issue.id));
+      if (listError) throw listError;
+      const { error } = await sb.from('issues').delete().eq('id', String(issue.id));
+      if (error) throw error;
+      if (files && files.length) await sb.storage.from('issue-media').remove(files.map(file => file.storage_path));
+      notice.textContent = '问题已删除。';
+      await loadIssues();
+    } catch (error) {
+      console.error(error);
+      notice.textContent = '删除失败，请检查登录状态或网络。';
+      remove.disabled = false;
+    }
+  };
   actions.append(remove);
   if (issue.status === '已解决') {
     const toggle = node('button',tracked.has(issue.id) ? '结束追踪' : '标记追踪');
@@ -228,12 +540,16 @@ function issueRow(issue) {
       toggle.disabled = true;
       try {
         const active = !tracked.has(issue.id);
-        await transaction('tracking','readwrite',store => active ? store.put(true,issue.id) : store.delete(issue.id));
+        const { error } = await sb.from('issues').update({ tracked: active }).eq('id', String(issue.id));
+        if (error) throw error;
         if (active) tracked.add(issue.id);
         else tracked.delete(issue.id);
+        const index = records.findIndex(item => item.id === issue.id);
+        if (index >= 0) records[index] = {...records[index], tracked: active};
         notice.textContent = active ? '已加入待追踪。' : '已结束追踪。';
         render();
-      } catch {
+      } catch (error) {
+        console.error(error);
         notice.textContent = '追踪状态保存失败。';
         toggle.disabled = false;
       }
@@ -248,21 +564,30 @@ function issueRow(issue) {
       showMedia(issue,media);
     } else expanded.delete(issue.id);
   };
+  if (row.open) queueMicrotask(() => showMedia(issue,media));
   return row;
 }
 
 function render() {
-  for (const url of urls) URL.revokeObjectURL(url);
-  urls.clear();
-  const output = byId('issues');
-  output.replaceChildren();
   const matches = records.filter(record => (!date.value || date.value === record.date) &&
     fieldFilters.every(filter => matchesField(record,filter)));
-  byId('view').textContent = (date.value || '全部日期') + ' · ' + matches.length + ' 条问题';
+  byId('view').textContent = (date.value || '全部日期') + ' · ' + matches.length + ' 条问题' + (viewMode === 'board' ? ' · 看板' : '');
+  for (const [key] of groups) {
+    const counter = byId(key + 'Count');
+    if (counter) counter.textContent = matches.filter(issue => category(issue) === key).length;
+  }
+  if (viewMode === 'board') renderBoard(matches);
+  else renderList(matches);
+  for (const [id,value] of [['today',today],['latest',latest],['all','']]) {
+    byId(id).setAttribute('aria-pressed',String(date.value === value));
+  }
+}
+
+function renderList(matches) {
+  const output = byId('issues');
+  output.replaceChildren();
   for (const [key,label] of groups) {
     const rows = matches.filter(issue => category(issue) === key);
-    const counter = byId(key + 'Count');
-    if (counter) counter.textContent = rows.length;
     const panel = node('section',null,'panel ' + key);
     panel.append(node('h3',label + ' · ' + rows.length));
     if (!rows.length) panel.append(node('p','当前筛选下暂无记录。','empty'));
@@ -274,15 +599,55 @@ function render() {
     }
     output.append(panel);
   }
-  for (const [id,value] of [['today',today],['latest',latest],['all','']]) {
-    byId(id).setAttribute('aria-pressed',String(date.value === value));
+}
+
+function boardCard(issue) {
+  const card = node('article',null,'board-card ' + category(issue));
+  card.append(node('div',issue.title || '未填写 Bug 描述','board-title'));
+  const meta = [issue.device,issue.priority,issue.owner,issue.dueDate].filter(Boolean).join(' · ');
+  card.append(node('span',meta || '未填写设备 / 负责人','board-meta'));
+  card.append(node('span',issue.status || '待解决','badge'));
+  const actions = node('div',null,'board-actions');
+  const next = nextAction(issue.status);
+  if (next) {
+    const nextButton = node('button',next.label,'small-btn next-action');
+    nextButton.onclick = () => changeStatus(issue,next.next);
+    actions.append(nextButton);
   }
+  const edit = node('button','编辑','small-btn');
+  edit.onclick = () => openEdit(issue);
+  actions.append(edit);
+  card.append(actions);
+  return card;
+}
+
+function renderBoard(matches) {
+  const output = byId('issues');
+  output.replaceChildren();
+  const board = node('div',null,'board');
+  for (const [key,label] of groups) {
+    const rows = matches.filter(issue => category(issue) === key);
+    const column = node('section',null,'board-column ' + key);
+    column.append(node('h3',label + ' · ' + rows.length));
+    if (!rows.length) column.append(node('p','暂无记录','board-empty'));
+    for (const issue of rows) column.append(boardCard(issue));
+    board.append(column);
+  }
+  output.append(board);
+}
+
+function setView(mode) {
+  viewMode = mode;
+  byId('listView').setAttribute('aria-pressed',String(mode === 'list'));
+  byId('boardView').setAttribute('aria-pressed',String(mode === 'board'));
+  render();
 }
 
 function selectDate(value) {
   date.value = value;
   render();
 }
+
 date.addEventListener('change',render);
 byId('today').onclick = () => selectDate(today);
 byId('latest').onclick = () => selectDate(latest || '');
@@ -295,12 +660,169 @@ byId('resetFilters').onclick = () => {
   }
   selectDate('');
 };
+byId('listView').onclick = () => setView('list');
+byId('boardView').onclick = () => setView('board');
+byId('closeEdit').onclick = closeEdit;
+byId('cancelEdit').onclick = closeEdit;
+byId('editModal').onclick = event => {
+  if (event.target === event.currentTarget) closeEdit();
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !byId('editModal').hidden) closeEdit();
+});
+byId('editForm').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const id = form.elements.id.value;
+  const existing = records.find(item => String(item.id) === String(id));
+  if (!existing) {
+    notice.textContent = '未找到该问题记录。';
+    return;
+  }
+  const updated = {
+    ...existing,
+    title: form.elements.title.value.trim(),
+    device: form.elements.device.value.trim() || null,
+    priority: form.elements.priority.value || null,
+    status: form.elements.status.value || '待解决',
+    owner: form.elements.owner.value.trim() || null,
+    version: form.elements.version.value.trim() || null,
+    dueDate: form.elements.dueDate.value || null,
+    notes: form.elements.notes.value.trim() || null,
+    parent: form.elements.parent.value.trim() || null
+  };
+  if (!updated.title) {
+    form.elements.title.focus();
+    return;
+  }
+  const ok = await saveIssue(updated);
+  if (ok) {
+    closeEdit();
+    notice.textContent = '问题已更新。';
+  }
+};
 
-byId('newIssueForm').onsubmit = async event => { event.preventDefault(); const form=event.currentTarget; const issue={id:'web-'+crypto.randomUUID(),title:form.elements.title.value.trim(),device:form.elements.device.value.trim()||null,priority:form.elements.priority.value,status:'未解决',owner:null,version:null,sourceFiles:null,notes:null,parent:null,date:today,time:new Date().toLocaleTimeString('zh-CN',{hour12:false}),dueDate:form.elements.dueDate.value||null}; try { await transaction('issues','readwrite',store=>store.put(issue)); records.unshift(issue); form.reset(); notice.textContent='问题已新增。'; render(); } catch { notice.textContent='新增失败，请检查浏览器存储权限。'; } }; transaction('issues','readonly',store=>store.getAll()).then(saved=>{ if(saved.length){const ids=new Set(saved.map(item=>item.id)); records=records.filter(item=>!ids.has(item.id)).concat(saved);} render(); }).catch(()=>render()); transaction('tracking','readonly',store => store.getAllKeys()).then(keys => {
-  keys.forEach(key => tracked.add(key));
-  if (keys.length) render();
-}).catch(() => { notice.textContent = '浏览器无法访问本地存储，附件和追踪状态暂不可保存。'; });
+byId('newIssueForm').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const title = form.elements.title.value.trim();
+  if (!title) return;
+  const issue = {
+    id: crypto.randomUUID(),
+    title,
+    device: form.elements.device.value.trim() || null,
+    priority: form.elements.priority.value || null,
+    status: '待解决',
+    dueDate: form.elements.dueDate.value || null,
+    date: today,
+    time: new Date().toLocaleTimeString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'})
+  };
+  try {
+    const { error } = await sb.from('issues').insert({
+      id: issue.id,
+      title: issue.title,
+      device: issue.device,
+      priority: issue.priority,
+      status: issue.status,
+      due_date: issue.dueDate,
+      created_date: issue.date,
+      created_time: issue.time,
+      tracked: false
+    });
+    if (error) throw error;
+    form.reset();
+    notice.textContent = '问题已新增。';
+    await loadIssues();
+  } catch (error) {
+    console.error(error);
+    notice.textContent = '新增失败，请检查登录状态或网络。';
+  }
+};
+
+byId('changePasswordBtn').onclick = async () => {
+  const password = prompt('请输入新密码（至少 6 位）');
+  if (!password) return;
+  if (password.length < 6) {
+    notice.textContent = '密码至少 6 位。';
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ password });
+  notice.textContent = error ? '密码修改失败：' + error.message : '密码已修改，下次请用新密码登录。';
+};
+
+byId('logoutBtn').onclick = async () => {
+  byId('logoutBtn').disabled = true;
+  try {
+    await sb.auth.signOut();
+  } finally {
+    byId('logoutBtn').disabled = false;
+  }
+};
+
+byId('authForm').onsubmit = async event => {
+  event.preventDefault();
+  const email = byId('authEmail').value.trim();
+  const password = byId('authPassword').value;
+  byId('authMessage').textContent = '登录中…';
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) byId('authMessage').textContent = '登录失败：' + (error.message || '请检查邮箱和密码');
+};
+
+byId('authSignUp').onclick = async () => {
+  const email = byId('authEmail').value.trim();
+  const password = byId('authPassword').value;
+  if (!email || password.length < 6) {
+    byId('authMessage').textContent = '请输入邮箱和至少 6 位密码。';
+    return;
+  }
+  byId('authMessage').textContent = '注册中…';
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) {
+    byId('authMessage').textContent = '注册失败：' + (error.message || '请稍后重试');
+    return;
+  }
+  byId('authMessage').textContent = data.session
+    ? '注册成功，已登录。'
+    : '注册成功，请到邮箱点击确认链接后再登录。';
+};
+
+async function boot() {
+  const { data: { session }, error } = await sb.auth.getSession();
+  if (error) console.error(error);
+  if (session) {
+    showApp(session);
+    await loadIssues();
+  } else {
+    showAuth();
+  }
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
+    setTimeout(async () => {
+      if (session) {
+        showApp(session);
+        await loadIssues();
+      } else {
+        records = [];
+        tracked.clear();
+        latest = '';
+        date.value = '';
+        buildFieldFilters(false);
+        byId('issues').replaceChildren();
+        for (const [key] of groups) {
+          const counter = byId(key + 'Count');
+          if (counter) counter.textContent = '0';
+        }
+        byId('view').textContent = '';
+        showAuth();
+      }
+    }, 0);
+  });
+}
+
+boot();
+
 </script>
 </body>
 </html>
+
 
